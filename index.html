@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>九九フラッシュカード＋チェック表（切替式）</title>
+<style>
+  /* ===== 共通（切替タブ） ===== */
+  :root{
+    --bg:#0f172a; --panel:#111827ee; --text:#e5e7eb; --accent:#38bdf8;
+    --shadow: 0 10px 30px rgba(0,0,0,.35); --radius:18px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif; background:#0f172a}
+  .topbar{display:flex; gap:10px; justify-content:center; padding:12px 12px 0}
+  .tab{padding:10px 14px; border-radius:12px; border:1px solid #374151; background:#0b1220; color:#e5e7eb; cursor:pointer; font-weight:700}
+  .tab[data-active="true"]{border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent)}
+
+  /* ====== フラッシュカード既存スタイル ====== */
+  .app{width:min(1100px,100%); margin:0 auto; padding:20px; color:var(--text)}
+  .fc-wrap{display:block}
+  .fc-header{display:flex; gap:16px; align-items:center; justify-content:space-between; margin-bottom:12px}
+  .fc-header h1{font-size:20px; font-weight:700; margin:0; letter-spacing:.02em}
+  .controls{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+  .group{background:var(--panel); border:1px solid #1f2937; padding:10px 12px; border-radius:14px; display:flex; align-items:center; gap:10px}
+  .seg{display:flex; gap:6px; flex-wrap:wrap}
+  .seg button{padding:8px 10px; border-radius:10px; border:1px solid #374151; background:#0b1220; color:var(--text); cursor:pointer}
+  .seg button[data-active="true"]{border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent)}
+  .btn{padding:10px 14px; border-radius:12px; border:1px solid #374151; background:#0b1220; color:var(--text); cursor:pointer; font-weight:600}
+  .btn:disabled{opacity:.5; cursor:not-allowed}
+  button.primary{background: linear-gradient(180deg, #38bdf8, #0284c7); color:black; border:none}
+
+  .board{display:grid; grid-template-columns:1fr 420px; gap:18px; align-items:stretch; margin-top:12px}
+  @media (max-width: 900px){ .board{grid-template-columns: 1fr} }
+
+  .card{background:linear-gradient(180deg,#0b1220,#0a0f1a); border:1px solid #1f2937; border-radius:var(--radius); padding:24px; box-shadow:var(--shadow); position:relative; display:flex; align-items:center; justify-content:center; min-height:320px; perspective:1000px}
+  .inner{position:relative; width:100%; height:100%; transform-style:preserve-3d; transition: transform .5s cubic-bezier(.2,.8,.2,1)}
+  .card[data-flipped="true"] .inner{transform: rotateY(180deg)}
+  .face{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; backface-visibility:hidden; border-radius:var(--radius)}
+  .front,.back{padding:20px}
+  .front h2,.back h2{font-size:clamp(36px,7vw,72px); text-align:center; margin:0}
+  .sub{color:#94a3b8; font-size:14px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:10px}
+  .back{transform:rotateY(180deg)}
+
+  .panel{background:var(--panel); border:1px solid #1f2937; border-radius:var(--radius); padding:16px; box-shadow:var(--shadow)}
+  .row{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:8px 0}
+  .progress{height:10px; background:#0b1220; border:1px solid #1f2937; border-radius:999px; overflow:hidden}
+  .bar{height:100%; width:0%; background:linear-gradient(90deg, var(--accent), #22d3ee)}
+  .stat{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px}
+  .pill{border:1px solid #374151; background:#0b1220; padding:10px 12px; border-radius:12px; text-align:center}
+  .pill strong{display:block; font-size:18px}
+  .note{color:#94a3b8; font-size:13px}
+  .kbd{border:1px solid #374151; background:#0b1220; padding:2px 6px; border-radius:6px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
+  .footer{margin-top:16px; color:#94a3b8; font-size:13px; text-align:center}
+
+  /* ====== チェック表（スコープ化：幅値は原文どおり） ====== */
+  .checklist{display:none; background:#f8fafc; color:#0b1220; padding:20px}
+  .checklist h1{margin-bottom:20px; color:#1e293b}
+  .checklist h2{margin:20px 0 8px; border-left:6px solid #2563eb; padding-left:8px; color:#2563eb}
+  .checklist .wrap{display:flex; gap:40px; align-items:flex-start}
+  .checklist .column{flex:1; min-width:420px}
+  .checklist table{border-collapse:collapse; margin:12px 0; width:100%}
+  .checklist th,.checklist td{border:1px solid #222; padding:8px 10px; text-align:center; vertical-align:middle}
+  .checklist th{background:#eef2f7}
+  .checklist .row-title{white-space:nowrap; text-align:left}
+  .checklist .cell-box{width:24px; height:24px; border:2px solid #555; border-radius:4px; display:inline-block; cursor:pointer; user-select:none; background:#fff}
+  .checklist .cell-box.checked{background:#9ee6a3; box-shadow:inset 0 0 0 3px rgba(255,255,255,.7)}
+  .checklist .hanamaru{font-size:80px; display:inline-block; opacity:0; transform:scale(.98)}
+  .checklist .result{width:160px; min-height:160px; position:relative; overflow:visible; vertical-align:middle}
+  .checklist .summary-row{height:60px}
+  .checklist .teacher-row{height:90px}
+  .checklist .teacher-check-row{height:70px}
+  .checklist .hanamaru-deluxe,.checklist .gokaku,.checklist .mini-award{display:flex; width:100%; height:100%; min-height:140px; align-items:center; justify-content:center; overflow:visible; opacity:0; transform:scale(.98)}
+  .checklist .hanamaru-deluxe svg{max-width:140px; max-height:130px; width:100%; height:auto; filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))}
+  .checklist .gokaku svg{max-width:170px; max-height:140px; width:100%; height:auto; filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
+  .checklist .mini-award svg{max-width:520px; width:100%; height:auto; filter:drop-shadow(0 10px 18px rgba(0,0,0,.25))}
+  .checklist .anim{transition:opacity .3s ease, transform .3s ease}
+  .checklist .show{opacity:1 !important; transform:scale(1) !important}
+  .checklist .wide-block{margin-top:28px}
+  .checklist .wide-table{width:100%}
+  .checklist .wide-head th{background:#e8eefc}
+  .checklist .wide-col-title{width:140px}
+  .checklist .wide-col-small{width:176px}
+  .checklist .wide-table .result{width:auto; min-height:220px}
+  @media (max-width:640px){
+    .checklist{padding:12px}
+    .checklist h1{font-size:20px; margin-bottom:12px}
+    .checklist h2{font-size:16px; margin:14px 0 6px; padding-left:6px}
+    .checklist .wrap{flex-direction:column; gap:16px}
+    .checklist .column{min-width:auto}
+    .checklist table{font-size:13px}
+    .checklist th,.checklist td{padding:6px 6px}
+    .checklist .row-title{white-space:normal}
+    .checklist .cell-box{width:22px; height:22px}
+    .checklist .result{min-height:120px}
+    .checklist .wide-table .result{min-height:160px}
+    .checklist .hanamaru{font-size:64px}
+    .checklist .wide-col-title{width:120px}
+    .checklist .wide-col-small{width:140px}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <button class="tab" id="tabFlash" data-active="true">フラッシュカード</button>
+  <button class="tab" id="tabCheck">チェック表</button>
+</div>
+
+<!-- ================= フラッシュカード ================= -->
+<div id="flashApp" class="app fc-wrap" aria-label="フラッシュカード領域">
+  <header class="fc-header">
+    <h1>九九フラッシュカード</h1>
+    <div class="controls">
+      <div class="group" id="danGroup">
+        <span class="sub" style="margin:0 6px 0 2px">出題する段</span>
+        <div class="seg" id="danSeg"></div>
+        <button class="btn" id="selectAll">全部</button>
+        <button class="btn" id="selectClear">クリア</button>
+      </div>
+
+      <!-- 並び順：下がり九九 → シャッフル → ランダム20/30（20/30はONでシャッフル自動ON） -->
+      <div class="group">
+        <label><input type="checkbox" id="descB"> 下がり九九（9→1）</label>
+        <label><input type="checkbox" id="shuffleB"> シャッフル</label>
+        <label><input type="checkbox" id="rand20B"> ランダム20問</label>
+        <label><input type="checkbox" id="rand30B"> ランダム30問</label>
+      </div>
+
+      <button class="btn primary" id="startBtn">スタート / リセット</button>
+    </div>
+  </header>
+
+  <div class="board">
+    <section class="card" id="card" aria-live="polite">
+      <div class="inner">
+        <div class="face front">
+          <div>
+            <div class="sub">問題</div>
+            <h2 id="question">出題をスタートしてください</h2>
+          </div>
+        </div>
+        <div class="face back">
+          <div>
+            <div class="sub">答え</div>
+            <h2 id="answer">—</h2>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="row"><strong>進捗</strong> <span id="count">0 / 0</span></div>
+      <div class="progress" aria-label="Progress"><div class="bar" id="bar"></div></div>
+      <div class="stat">
+        <div class="pill"><span>OK</span><strong id="okC">0</strong></div>
+        <div class="pill"><span>NG</span><strong id="ngC">0</strong></div>
+      </div>
+
+      <div class="row"><strong>タイマー</strong> <span id="timer">00:00.0</span></div>
+      <div class="row">
+        <button class="btn" id="timerToggle" disabled>一時停止</button>
+        <span class="note">スタートで自動開始 / 完了で自動停止</span>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="revealBtn" disabled>答えを表示 <span class="kbd">Space</span></button>
+        <button class="btn" id="okBtn" disabled>OK <span class="kbd">O</span></button>
+        <button class="btn" id="ngBtn" disabled>NG <span class="kbd">X</span></button>
+      </div>
+      <div class="row">
+        <button class="btn" id="undoBtn" disabled>1つ戻す</button>
+        <button class="btn" id="redoBtn" disabled>やり直す（最初から）</button>
+      </div>
+      <p class="note">ラウンド終了ごとに <strong>NGだけ</strong>を自動で再出題します。すべてOKになるまで繰り返します。</p>
+      <p class="note">キーボード: <span class="kbd">Space</span> = 表示, <span class="kbd">O</span> = OK, <span class="kbd">X</span> = NG</p>
+      <p class="note">※下がり九九はシャッフルOFF時のみ順序が反映されます。</p>
+    </aside>
+  </div>
+
+  <div class="footer">© 九九フラッシュカード / ローカル動作・データはブラウザ内のみ</div>
+</div>
+
+<!-- ================= チェック表 ================= -->
+<div id="checkApp" class="checklist" aria-label="チェック表領域">
+  <h1>九九チェック表（2〜9の段）</h1>
+  <div class="wrap">
+    <div class="column" id="left"></div>
+    <div class="column" id="right"></div>
+  </div>
+  <div class="wide-block" id="wide"></div>
+</div>
+
+<script>
+/* ================== 画面切替 ================== */
+const tabFlash = document.getElementById('tabFlash');
+const tabCheck = document.getElementById('tabCheck');
+const flashApp = document.getElementById('flashApp');
+const checkApp  = document.getElementById('checkApp');
+
+function setTab(which){
+  const isFlash = which === 'flash';
+  tabFlash.setAttribute('data-active', String(isFlash));
+  tabCheck.setAttribute('data-active', String(!isFlash));
+  flashApp.style.display = isFlash ? 'block' : 'none';
+  checkApp.style.display  = isFlash ? 'none'  : 'block';
+}
+tabFlash.addEventListener('click', ()=>setTab('flash'));
+tabCheck.addEventListener('click', ()=>setTab('check'));
+
+/* ================== フラッシュカード（元コード改） ================== */
+/* ベースは前回お渡し版（初期段OFF・シャッフルOFF・swap削除・ランダム20/30追加）を使用しています。 */
+
+(function(){
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  const shuffle = arr => arr.sort(()=>Math.random()-0.5);
+  const sampleN = (arr, n) => {
+    if(n >= arr.length) return arr.slice();
+    const a = arr.slice();
+    for(let i=0; i<n; i++){
+      const j = i + Math.floor(Math.random()*(a.length-i));
+      [a[i],a[j]]=[a[j],a[i]];
+    }
+    return a.slice(0,n);
+  };
+
+  // タイマー
+  let t0=0, elapsed=0, ticker=null, running=false;
+  function fmt(ms){ const s=Math.floor(ms/1000), m=Math.floor(s/60), ss=s%60, ds=Math.floor((ms%1000)/100); return `${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}.${ds}`; }
+  function updateTimerUI(){ $('#timer').textContent=fmt(elapsed); $('#timerToggle').textContent=running?'一時停止':'再開'; }
+  function startTimer(){ if(running) return; running=true; t0=performance.now()-elapsed; ticker=setInterval(()=>{ elapsed=performance.now()-t0; updateTimerUI(); },100); $('#timerToggle').disabled=false; }
+  function stopTimer(){ if(!running) return; running=false; clearInterval(ticker); ticker=null; updateTimerUI(); }
+  function resetTimer(){ stopTimer(); elapsed=0; updateTimerUI(); }
+
+  // 段ボタン生成（初期すべてOFF）
+  const danSeg = $('#danSeg');
+  for(let d=1; d<=9; d++){
+    const b=document.createElement('button');
+    b.textContent=`${d}の段`;
+    b.dataset.dan=String(d);
+    b.setAttribute('data-active','false');
+    b.addEventListener('click', ()=>{
+      const on=b.getAttribute('data-active')==='true';
+      b.setAttribute('data-active', String(!on));
+    });
+    danSeg.appendChild(b);
+  }
+  $('#selectAll').addEventListener('click', ()=> $$('#danSeg button').forEach(b=>b.setAttribute('data-active','true')));
+  $('#selectClear').addEventListener('click', ()=> $$('#danSeg button').forEach(b=>b.setAttribute('data-active','false')));
+
+  // ランダム20/30は排他。ONにしたらシャッフル自動ON（ご要望）
+  const rand20 = $('#rand20B'), rand30 = $('#rand30B'), shuffleB = $('#shuffleB');
+  rand20.addEventListener('change', e=>{
+    if(e.target.checked){ rand30.checked=false; shuffleB.checked=true; }
+  });
+  rand30.addEventListener('change', e=>{
+    if(e.target.checked){ rand20.checked=false; shuffleB.checked=true; }
+  });
+
+  // 状態
+  let deck=[], nextDeck=[], idx=-1, flipped=false, started=false;
+  let stats={ok:0, ng:0, seen:0, total:0, round:1};
+  const els={ card:$('#card'), q:$('#question'), a:$('#answer'),
+    ok:$('#okBtn'), ng:$('#ngBtn'), reveal:$('#revealBtn'),
+    redo:$('#redoBtn'), undo:$('#undoBtn'),
+    count:$('#count'), okC:$('#okC'), ngC:$('#ngC'), bar:$('#bar') };
+
+  function buildPool(){
+    const activeDans = $$('#danSeg button').filter(b=>b.getAttribute('data-active')==='true').map(b=>+b.dataset.dan);
+    const descending = $('#descB').checked;
+    let pool=[];
+    for(const a of activeDans){
+      const bs = descending ? [9,8,7,6,5,4,3,2,1] : [1,2,3,4,5,6,7,8,9];
+      for(const b of bs){ pool.push({a,b}); }
+    }
+    if($('#shuffleB').checked) pool = shuffle(pool);
+    if(rand20.checked){ pool = sampleN(pool, Math.min(20, pool.length)); }
+    else if(rand30.checked){ pool = sampleN(pool, Math.min(30, pool.length)); }
+    return pool;
+  }
+
+  function toast(msg){
+    let t=document.getElementById('fc-toast');
+    if(t) t.remove();
+    t=document.createElement('div'); t.id='fc-toast'; t.textContent=msg;
+    Object.assign(t.style,{position:'fixed',left:'50%',top:'20px',transform:'translateX(-50%)',background:'#0b1220',border:'1px solid #334155',padding:'10px 14px',borderRadius:'12px',color:'#e5e7eb',boxShadow:'var(--shadow)',zIndex:9999});
+    document.body.appendChild(t); setTimeout(()=>t&&t.remove(),2400);
+  }
+
+  function updateUI(isDone=false){
+    $('#count').textContent = `${Math.min(stats.seen+1, stats.total)} / ${stats.total}`;
+    $('#okC').textContent = stats.ok; $('#ngC').textContent = stats.ng;
+    const ratio = stats.total ? Math.min(100, Math.round((stats.seen/stats.total)*100)) : 0;
+    $('#bar').style.width = (isDone?100:ratio) + '%';
+  }
+  function enableDuringQuestion(){ els.reveal.disabled=false; els.ok.disabled=true; els.ng.disabled=true; els.undo.disabled=history.length===0; }
+  function enableAfterReveal(){ els.ok.disabled=false; els.ng.disabled=false; els.undo.disabled=history.length===0; }
+  function disableAnswering(){ els.reveal.disabled=true; els.ok.disabled=true; els.ng.disabled=true; els.undo.disabled=true; }
+
+  let history=[];
+  function step(){
+    els.card.setAttribute('data-flipped','false'); flipped=false; idx++;
+    if(idx>=deck.length){
+      if(nextDeck.length===0){
+        els.q.textContent=`すべてOK！（${stats.ok}問 正解）`;
+        els.a.textContent='おつかれさま！';
+        disableAnswering(); els.card.setAttribute('data-flipped','true'); stopTimer();
+        toast(`クリア！ 所要時間: ${$('#timer').textContent}`); updateUI(true); return;
+      }
+      deck = $('#shuffleB').checked ? shuffle(nextDeck) : nextDeck.slice();
+      nextDeck=[]; idx=0; stats.round++; toast(`NGだけを再出題します（${deck.length}枚）`);
+    }
+    const c = deck[idx];
+    els.q.textContent = `${c.a} × ${c.b} = ?`; els.a.textContent = c.a * c.b;
+    enableDuringQuestion(); updateUI();
+  }
+
+  function start(){
+    deck = buildPool();
+    if(deck.length===0){ toast('段を選んでください'); return; }
+    nextDeck=[]; idx=-1; flipped=false; started=true; history=[];
+    stats={ok:0,ng:0,seen:0,total:deck.length,round:1};
+    $('#redoBtn').disabled=false; resetTimer(); startTimer(); step();
+  }
+
+  // 操作
+  $('#startBtn').addEventListener('click', start);
+  $('#revealBtn').addEventListener('click', ()=>{ if(!started) return; els.card.setAttribute('data-flipped','true'); flipped=true; enableAfterReveal(); });
+  $('#okBtn').addEventListener('click', ()=>decide(true));
+  $('#ngBtn').addEventListener('click', ()=>decide(false));
+  function decide(isOk){
+    if(!started || !flipped) return;
+    const card=deck[idx]; history.push({card,isOk}); stats.seen++;
+    if(isOk){ stats.ok++; } else { stats.ng++; nextDeck.push(card); }
+    updateUI(); step();
+  }
+  $('#undoBtn').addEventListener('click', ()=>{
+    if(history.length===0) return;
+    const last=history.pop(); stats.seen--;
+    if(last.isOk){ stats.ok--; } else { stats.ng--; const i=nextDeck.findIndex(x=>x.a===last.card.a && x.b===last.card.b); if(i>-1) nextDeck.splice(i,1); }
+    idx=Math.max(-1,idx-1); step();
+  });
+  $('#redoBtn').addEventListener('click', start);
+
+  window.addEventListener('keydown', (e)=>{
+    if(e.target.closest('input,textarea')) return;
+    if(e.code==='Space'){ e.preventDefault(); if(!els.reveal.disabled) $('#revealBtn').click(); return; }
+    if(e.key.toLowerCase()==='o'){ if(!els.ok.disabled) $('#okBtn').click(); }
+    if(e.key.toLowerCase()==='x'){ if(!els.ng.disabled) $('#ngBtn').click(); }
+  });
+})();
+
+/* ================== チェック表（/26.html を組み込み・スコープ化） ==================
+   ※ 元ファイルの幅・列幅はそのまま。ID・データ構造も原文踏襲。 :contentReference[oaicite:1]{index=1}
+*/
+(function(){
+  // 小ユーティリティ（原文）
+  function getSources(el){return new Set((el?.dataset.sources||"").split(",").filter(Boolean))}
+  function setSources(el,set){if(el) el.dataset.sources=[...set].join(",")}
+  function ensureChecked(el){el?.classList.add('checked')}
+  function ensureUnchecked(el){el?.classList.remove('checked')}
+  function setAppear(el, on){ if(!el) return; el.classList.add('anim'); if(on){ el.classList.add('show'); } else { el.classList.remove('show'); } }
+  function addSourceAndCheck(el,source,row){
+    if(!el) return;
+    const src=getSources(el); src.add(source); setSources(el,src); ensureChecked(el);
+    if(row && el.dataset.kind===row.dataset.mid){
+      const t=row.querySelector('[data-kind="tadashiku"]');
+      const tSrc=getSources(t); tSrc.add('MID'); setSources(t,tSrc); ensureChecked(t);
+    }
+  }
+  function removeSourceAndMaybeUncheck(el,source,row){
+    if(!el) return;
+    const src=getSources(el); if(src.has(source)){ src.delete(source); setSources(el,src); }
+    if(src.size===0 && el.dataset.manual!=="true"){
+      ensureUnchecked(el);
+      if(row && el.dataset.kind===row.dataset.mid){
+        const t=row.querySelector('[data-kind="tadashiku"]');
+        removeSourceAndMaybeUncheck(t,'MID',row);
+      }
+    }
+  }
+
+  // ストレージキー（衝突回避のため別キー名）
+  const STORAGE_KEY='kukuChecklist.v2.secondsChange.integrated';
+
+  function makeKey(parts){ return parts.join('|'); }
+  function saveState(){
+    const data = {};
+    document.querySelectorAll('#checkApp .cell-box').forEach(el=>{
+      const key = el.dataset.key || el.id || null;
+      if(!key) return;
+      data[key] = {
+        checked: el.classList.contains('checked'),
+        manual:  el.dataset.manual === 'true',
+        sources: el.dataset.sources || ""
+      };
+    });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+  function loadState(){
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return;
+    let data={}; try{ data = JSON.parse(raw) || {}; }catch(e){ return; }
+    document.querySelectorAll('#checkApp .cell-box').forEach(el=>{
+      const key = el.dataset.key || el.id || null;
+      if(!key || !data[key]) return;
+      const s = data[key];
+      if(s.checked){ el.classList.add('checked'); } else { el.classList.remove('checked'); }
+      el.dataset.manual = s.manual ? 'true' : '';
+      el.dataset.sources = s.sources || '';
+    });
+    updateResultsView();
+  }
+
+  // 段テーブル
+  const left = document.getElementById("left");
+  const right = document.getElementById("right");
+  const types = ["じゅんばん","ぎゃくから","ばらばら"];
+
+  function createDanTable(dan){
+    const section=document.createElement("div");
+    const h=document.createElement("h2"); h.textContent=`${dan}の段`;
+    const table=document.createElement("table");
+    table.innerHTML = `<tr><th>種類</th><th>正しく</th><th>15秒</th><th>11秒</th><th class="result">結果</th></tr>`;
+    types.forEach((t,i)=>{
+      const tr=document.createElement("tr");
+      tr.dataset.mid="15"; tr.dataset.fast="11";
+      tr.innerHTML = `
+        <td class="row-title">${t}</td>
+        <td><span class="cell-box" data-kind="tadashiku" data-sources=""></span></td>
+        <td><span class="cell-box" data-kind="15" data-sources=""></span></td>
+        <td><span class="cell-box" data-kind="11" data-sources="" ${t==="ばらばら"?`id="bfast-${dan}"`:""}></span></td>
+        ${i===0?`<td rowspan="3" class="result"><span class="hanamaru anim" id="hana-${dan}">🌸</span></td>`:""}
+      `;
+      table.appendChild(tr);
+      const cells=tr.querySelectorAll('.cell-box');
+      const rowName=t;
+      cells.forEach((c,idx)=>{
+        const kind=c.dataset.kind || (c.dataset.teacher ? 'teacher' : '');
+        c.dataset.key = makeKey(['dan', dan, rowName, kind, idx]);
+      });
+    });
+    section.appendChild(h); section.appendChild(table);
+    return section;
+  }
+
+  // SVG（原文）
+  function deluxeLeft(){return `<svg viewBox="0 0 200 200"><defs><radialGradient id="g1" cx="50%" cy="50%" r="60%"><stop offset="0%" stop-color="#fff4d0"/><stop offset="70%" stop-color="#ffd166"/><stop offset="100%" stop-color="#f4a300"/></radialGradient><linearGradient id="st" x1="0" x2="1"><stop offset="0%" stop-color="#ff6ad5"/><stop offset="50%" stop-color="#ffb86c"/><stop offset="100%" stop-color="#6ae3ff"/></linearGradient></defs><circle cx="100" cy="90" r="60" fill="url(#g1)" stroke="url(#st)" stroke-width="8"/><g fill="none" stroke="#ff5fa2" stroke-width="6" opacity=".9"><path d="M100 30c18 20 18 40 0 60c-18-20-18-40 0-60z"/><path d="M170 90c-20 18-40 18-60 0c20-18 40-18 60 0z"/><path d="M100 150c-18-20-18-40 0-60c18 20 18 40 0 60z"/><path d="M30 90c20-18 40-18 60 0c-20 18-40 18-60 0z"/></g><text x="100" y="100" text-anchor="middle" font-size="28" font-weight="700" fill="#c2185b">花 ま る</text></svg>`}
+  function deluxeRight(){return `<svg viewBox="0 0 200 200"><defs><radialGradient id="bg" cx="50%" cy="50%" r="60%"><stop offset="0%" stop-color="#e2f1ff"/><stop offset="65%" stop-color="#8ec5ff"/><stop offset="100%" stop-color="#4c91ff"/></radialGradient><linearGradient id="p" x1="0" x2="1"><stop offset="0%" stop-color="#7a5cff"/><stop offset="100%" stop-color="#ff6ad5"/></linearGradient></defs><circle cx="100" cy="90" r="62" fill="url(#bg)" stroke="url(#p)" stroke-width="8"/><g fill="none" stroke="#7a5cff" stroke-width="6" opacity=".95"><path d="M100 28l14 28l31 4l-23 20l6 30l-28-15l-28 15l6-30l-23-20l31-4z"/></g><text x="100" y="104" text-anchor="middle" font-size="26" font-weight="800" fill="#ff2d8a">花まる</text></svg>`}
+  function passLeft(){return `<svg viewBox="0 0 260 220"><defs><radialGradient id="gold" cx="50%" cy="45%" r="60%"><stop offset="0%" stop-color="#fff7c2"/><stop offset="55%" stop-color="#ffd84d"/><stop offset="100%" stop-color="#e9ad00"/></radialGradient></defs><circle cx="130" cy="110" r="70" fill="url(#gold)"/><text x="130" y="118" text-anchor="middle" font-size="56" font-weight="900" fill="#b30000" stroke="#ffffff" stroke-width="4">合格</text></svg>`}
+  function passRight(){return `<svg viewBox="0 0 260 220"><defs><radialGradient id="em" cx="50%" cy="45%" r="60%"><stop offset="0%" stop-color="#eafff6"/><stop offset="55%" stop-color="#8df5cf"/><stop offset="100%" stop-color="#18c29c"/></radialGradient></defs><circle cx="130" cy="110" r="70" fill="url(#em)"/><text x="130" y="118" text-anchor="middle" font-size="54" font-weight="900" fill="#0a7f66" stroke="#ffffff" stroke-width="5">合格</text></svg>`}
+
+  function createRangeBlock(title, rows, blockId, svgMaker){
+    const section=document.createElement("div");
+    const h=document.createElement("h2"); h.textContent=title;
+    const table=document.createElement("table");
+    table.innerHTML = `<tr><th style="width:28%">範囲</th><th>正しく</th><th>30秒</th><th>25秒</th><th class="result">結果</th></tr>`;
+    rows.forEach((r,i)=>{
+      const tr=document.createElement("tr");
+      tr.className="summary-row"; tr.dataset.mid="30"; tr.dataset.fast="25";
+      tr.innerHTML = `
+        <td class="row-title">${r}</td>
+        <td><span class="cell-box" data-kind="tadashiku" data-sources=""></span></td>
+        <td><span class="cell-box" data-kind="30" data-sources=""></span></td>
+        <td><span class="cell-box" data-kind="25" data-sources="" id="${blockId}-fast-${i+1}"></span></td>
+        ${i===0?`<td rowspan="3" class="result"><div class="hanamaru-deluxe anim" id="${blockId}-deluxe">${svgMaker()}</div></td>`:""}
+      `;
+      table.appendChild(tr);
+      tr.querySelectorAll('.cell-box').forEach((c,idx)=>{
+        c.dataset.key = makeKey(['summary', blockId, r, c.dataset.kind, idx]);
+      });
+    });
+    section.appendChild(h); section.appendChild(table); section.id=blockId;
+    return section;
+  }
+
+  function createTeacherBlock(title, blockId, passSvgMaker){
+    const section=document.createElement("div");
+    const h=document.createElement("h2"); h.textContent=title;
+    const table=document.createElement("table");
+    table.innerHTML = `
+      <tr><th style="width:18%">${title.replace(/（.*$/,"")}</th><th>正しく</th><th>30秒</th><th>25秒</th><th class="result">結果</th></tr>
+      <tr class="teacher-row" data-mid="30" data-fast="25">
+        <td class="row-title">ランダム20問</td>
+        <td><span class="cell-box" data-kind="tadashiku" data-sources=""></span></td>
+        <td><span class="cell-box" data-kind="30" data-sources=""></span></td>
+        <td><span class="cell-box" data-kind="25" data-sources=""></span></td>
+        <td rowspan="2" class="result"><div class="gokaku anim" id="${blockId}-pass">${passSvgMaker()}</div></td>
+      </tr>
+      <tr class="teacher-check-row">
+        <td class="row-title">先生チェック</td>
+        <td colspan="3"><span class="cell-box" data-teacher="true" id="${blockId}-teacher"></span></td>
+      </tr>
+    `;
+    section.appendChild(h); section.appendChild(table);
+    const row=table.querySelector('.teacher-row');
+    row.querySelectorAll('.cell-box').forEach((c,idx)=>{ c.dataset.key = makeKey(['teacher', blockId, 'upper', c.dataset.kind, idx]); });
+    table.querySelector('[data-teacher="true"]').dataset.key = makeKey(['teacher', blockId, 'check', 'teacher', 0]);
+    return section;
+  }
+
+  function royalCertificateSVG(){return `<?xml version="1.0"?><svg viewBox="0 0 720 320" aria-label="Royal Certificate"><defs><linearGradient id="paper" x1="0" x2="1"><stop offset="0%" stop-color="#f3fbff"/><stop offset="100%" stop-color="#e6f7ff"/></linearGradient><linearGradient id="foil" x1="0" x2="1"><stop offset="0%" stop-color="#f9e27a"/><stop offset="50%" stop-color="#f4c84a"/><stop offset="100%" stop-color="#e4ad22"/></linearGradient><linearGradient id="goldText" x1="0" x2="1"><stop offset="0%" stop-color="#fff1a8"/><stop offset="50%" stop-color="#ffd24d"/><stop offset="100%" stop-color="#d9a300"/></linearGradient><linearGradient id="leaf" x1="0" x2="1"><stop offset="0%" stop-color="#b4e391"/><stop offset="100%" stop-color="#56ab2f"/></linearGradient><linearGradient id="rib" x1="0" x2="1"><stop offset="0%" stop-color="#ff7aa2"/><stop offset="100%" stop-color="#ffb199"/></linearGradient><filter id="tshadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="rgba(0,0,0,.35)"/></filter><linearGradient id="gloss" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="rgba(255,255,255,.75)"/><stop offset="100%" stop-color="rgba(255,255,255,0)"/></linearGradient></defs><rect x="10" y="10" width="700" height="300" rx="18" ry="18" fill="url(#paper)" stroke="url(#foil)" stroke-width="10"/><rect x="22" y="22" width="676" height="276" rx="14" ry="14" fill="none" stroke="#d8f1ff" stroke-width="8"/><g fill="url(#leaf)" opacity=".95" transform="translate(110,85) scale(1.1)"><path d="M0,40 C30,0 70,0 90,35 C70,35 40,45 0,40z"/><path d="M20,80 C60,60 95,70 120,105 C85,105 55,95 20,80z"/><path d="M40,120 C85,110 120,120 140,155 C100,155 70,145 40,120z"/></g><g fill="url(#leaf)" opacity=".95" transform="translate(610,85) scale(-1.1,1.1)"><path d="M0,40 C30,0 70,0 90,35 C70,35 40,45 0,40z"/><path d="M20,80 C60,60 95,70 120,105 C85,105 55,95 20,80z"/><path d="M40,120 C85,110 120,120 140,155 C100,155 70,145 40,120z"/></g><text x="360" y="120" text-anchor="middle" font-size="68" font-weight="900" fill="url(#goldText)" stroke="#000" stroke-width="3.5" filter="url(#tshadow)">合　格　証</text><text x="360" y="190" text-anchor="middle" font-size="52" font-weight="900" fill="url(#goldText)" stroke="#000" stroke-width="2.5" filter="url(#tshadow)">おめでとう！</text><text x="360" y="236" text-anchor="middle" font-size="22" fill="#335566">2〜9の段を 最後まで すばらしく 完了しました</text><path d="M150 260 l-40 40 l70-18z" fill="url(#rib)"/><path d="M570 260 l40 40 l-70-18z" fill="url(#rib)"/><rect x="10" y="10" width="700" height="120" fill="url(#gloss)" opacity=".30" rx="18"/><g opacity=".9"><circle cx="110" cy="70" r="4" fill="#ffd24d"/><circle cx="640" cy="90" r="3.5" fill="#4dd2ff"/><rect x="200" y="250" width="6" height="6" fill="#ff6ad5" transform="rotate(20 203 253)"/><rect x="520" y="240" width="6" height="6" fill="#00e38a" transform="rotate(-15 523 243)"/></g></svg>`}
+
+  function createWideAllBlock(){
+    const section=document.createElement("div");
+    section.className="wide-table";
+    const h=document.createElement("h2"); h.textContent="2〜9の段";
+    const table=document.createElement("table");
+    table.innerHTML = `
+      <tr class="wide-head">
+        <th class="wide-col-title">2〜9の段</th>
+        <th class="wide-col-small">正しく</th>
+        <th class="wide-col-small">42秒</th>
+        <th class="wide-col-small">35秒</th>
+        <th class="result">結果</th>
+      </tr>
+      <tr class="teacher-row" data-mid="42" data-fast="35">
+        <td class="row-title">ランダム30問</td>
+        <td><span class="cell-box" data-kind="tadashiku" data-sources=""></span></td>
+        <td><span class="cell-box" data-kind="42" data-sources=""></span></td>
+        <td><span class="cell-box" data-kind="35" data-sources=""></span></td>
+        <td rowspan="2" class="result"><div class="mini-award anim" id="wide-award">${royalCertificateSVG()}</div></td>
+      </tr>
+      <tr class="teacher-check-row">
+        <td class="row-title">先生チェック</td>
+        <td colspan="3"><span class="cell-box" data-teacher="true" id="wide-teacher"></span></td>
+      </tr>
+    `;
+    section.appendChild(h); section.appendChild(table);
+    const row=table.querySelector('.teacher-row');
+    row.querySelectorAll('.cell-box').forEach((c,idx)=>{ c.dataset.key = makeKey(['wide', 'all', 'upper', c.dataset.kind, idx]); });
+    table.querySelector('#wide-teacher').dataset.key = makeKey(['wide', 'all', 'check', 'teacher', 0]);
+    return section;
+  }
+
+  // 配置
+  for(let dan=2; dan<=5; dan++){ left.appendChild(createDanTable(dan)); }
+  left.appendChild(createRangeBlock("2〜5の段（まとめ）", ["2〜3の段","3〜4の段","4〜5の段"], "range-left", deluxeLeft));
+  left.appendChild(createTeacherBlock("2〜5の段", "teacher-left", passLeft));
+
+  for(let dan=6; dan<=9; dan++){ right.appendChild(createDanTable(dan)); }
+  right.appendChild(createRangeBlock("6〜9の段（まとめ）", ["6〜7の段","7〜8の段","8〜9の段"], "range-right", deluxeRight));
+  right.appendChild(createTeacherBlock("6〜9の段", "teacher-right", passRight));
+
+  document.getElementById('wide').appendChild(createWideAllBlock());
+
+  // 表示更新
+  function updateResultsView(){
+    for(let dan=2; dan<=9; dan++){
+      const hana=document.getElementById(`hana-${dan}`);
+      const bfast=document.getElementById(`bfast-${dan}`);
+      if(hana && bfast){ setAppear(hana, bfast.classList.contains("checked")); }
+    }
+    const leftFast=document.getElementById('range-left-fast-3');
+    const leftDeluxe=document.getElementById('range-left-deluxe');
+    if(leftFast && leftDeluxe){ setAppear(leftDeluxe, leftFast.classList.contains('checked')); }
+    const rightFast=document.getElementById('range-right-fast-3');
+    const rightDeluxe=document.getElementById('range-right-deluxe');
+    if(rightFast && rightDeluxe){ setAppear(rightDeluxe, rightFast.classList.contains('checked')); }
+
+    ['teacher-left','teacher-right'].forEach(id=>{
+      const tch=document.getElementById(`${id}-teacher`);
+      const pass=document.getElementById(`${id}-pass`);
+      if(tch && pass){ setAppear(pass, tch.classList.contains('checked')); }
+    });
+    const wideT=document.getElementById('wide-teacher');
+    const award=document.getElementById('wide-award');
+    if(wideT && award){ setAppear(award, wideT.classList.contains('checked')); }
+  }
+
+  function handleClick(box){
+    if (box.dataset.teacher === "true") {
+      box.classList.toggle("checked");
+      updateResultsView(); saveState(); return;
+    }
+    const row  = box.closest('tr');
+    const kind = box.dataset.kind;
+    const mid  = row ? row.dataset.mid  : undefined;
+    const fast = row ? row.dataset.fast : undefined;
+    if(!mid && !fast){
+      box.classList.toggle("checked");
+      updateResultsView(); saveState(); return;
+    }
+    const isOn = box.classList.contains('checked');
+    if(isOn){
+      box.dataset.manual = ""; setSources(box,new Set()); ensureUnchecked(box);
+      if(kind===fast){
+        removeSourceAndMaybeUncheck(row.querySelector(`[data-kind="${mid}"]`),'FAST',row);
+        removeSourceAndMaybeUncheck(row.querySelector('[data-kind="tadashiku"]'),'FAST',row);
+      }
+      if(kind===mid){
+        removeSourceAndMaybeUncheck(row.querySelector('[data-kind="tadashiku"]'),'MID',row);
+      }
+    }else{
+      box.dataset.manual = "true"; ensureChecked(box);
+      if(kind===fast){
+        addSourceAndCheck(row.querySelector(`[data-kind="${mid}"]`),'FAST',row);
+        const tCell=row.querySelector('[data-kind="tadashiku"]');
+        const tSrc=getSources(tCell); tSrc.add('FAST'); setSources(tCell,tSrc); ensureChecked(tCell);
+      }
+      if(kind===mid){
+        const tCell=row.querySelector('[data-kind="tadashiku"]');
+        addSourceAndCheck(tCell,'MID',row);
+      }
+    }
+    updateResultsView(); saveState();
+  }
+  document.addEventListener('click', e=>{
+    if(!checkApp.contains(e.target)) return;
+    const box=e.target.closest('.cell-box');
+    if(box) handleClick(box);
+  });
+
+  window.addEventListener('DOMContentLoaded', ()=>{ loadState(); updateResultsView(); });
+})();
+</script>
+</body>
+</html>
